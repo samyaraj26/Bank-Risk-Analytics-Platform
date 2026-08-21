@@ -13,103 +13,112 @@ def render_customer_view():
     with col_input:
         customer_id = st.number_input("Select Customer ID", min_value=1, max_value=5000, value=1, step=1)
         
+    df_cust = pd.read_csv("data/raw/customers.csv")
+    df_acc = pd.read_csv("data/raw/accounts.csv")
+    df_loans = pd.read_csv("data/raw/loans.csv")
+    df_tx = pd.read_csv("data/raw/transactions.csv")
+    
+    data = None
     try:
-        res = requests.get(f"{API_BASE}/customer/{customer_id}")
+        res = requests.get(f"{API_BASE}/customer/{customer_id}", timeout=1.5)
         if res.status_code == 200:
             data = res.json()
+    except Exception:
+        data = None
+        
+    if data is None:
+        try:
+            from api.services.dashboard_svc import get_customer_dashboard_service
+            resp = get_customer_dashboard_service(customer_id, df_cust, df_acc, df_loans, df_tx)
+            data = resp.model_dump() if hasattr(resp, 'model_dump') else resp.dict()
+        except Exception as e:
+            st.error(f"Customer Service Error: {e}")
             
-            # Key KPI Cards matching Space Grotesk styling
-            c1, c2, c3, c4 = st.columns(4)
-            with c1:
-                st.markdown(f'''
-                    <div class="kpi-card">
-                        <span class="kpi-title">FICO Credit Score</span>
-                        <div class="kpi-value">{data['credit_score']}</div>
-                        <span class="pill-badge pill-new">Calculated</span>
-                    </div>
-                ''', unsafe_allow_html=True)
-                
-            with c2:
-                st.markdown(f'''
-                    <div class="kpi-card">
-                        <span class="kpi-title">Annual Income</span>
-                        <div class="kpi-value">${data['income']:,.0f}</div>
-                        <span class="pill-badge pill-priority">Verified</span>
-                    </div>
-                ''', unsafe_allow_html=True)
-                
-            with c3:
-                st.markdown(f'''
-                    <div class="kpi-card">
-                        <span class="kpi-title">Total Account Balance</span>
-                        <div class="kpi-value">${data['total_balance']:,.2f}</div>
-                        <span class="pill-badge pill-repeat">Active</span>
-                    </div>
-                ''', unsafe_allow_html=True)
-                
-            with c4:
-                st.markdown(f'''
-                    <div class="kpi-card dark-card">
-                        <span class="kpi-title" style="color: #979797;">RFM Segment</span>
-                        <div class="kpi-value" style="color: #FFFFFF; font-size: 1.4rem;">{data['rfm_segment']}</div>
-                        <span class="pill-badge" style="background: #C92C2E; color: white;">Tier 1</span>
-                    </div>
-                ''', unsafe_allow_html=True)
-                
-            st.markdown("---")
+    if data:
+        # Key KPI Cards matching Space Grotesk styling
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            st.markdown(f'''
+                <div class="kpi-card">
+                    <span class="kpi-title">FICO Credit Score</span>
+                    <div class="kpi-value">{data['credit_score']}</div>
+                    <span class="pill-badge pill-new">Calculated</span>
+                </div>
+            ''', unsafe_allow_html=True)
             
-            df_cust = pd.read_csv("data/raw/customers.csv")
-            df_tx = pd.read_csv("data/raw/transactions.csv")
+        with c2:
+            st.markdown(f'''
+                <div class="kpi-card">
+                    <span class="kpi-title">Annual Income</span>
+                    <div class="kpi-value">${data['income']:,.0f}</div>
+                    <span class="pill-badge pill-priority">Verified</span>
+                </div>
+            ''', unsafe_allow_html=True)
             
-            col_left, col_right = st.columns(2)
+        with c3:
+            st.markdown(f'''
+                <div class="kpi-card">
+                    <span class="kpi-title">Total Account Balance</span>
+                    <div class="kpi-value">${data['total_balance']:,.2f}</div>
+                    <span class="pill-badge pill-repeat">Active</span>
+                </div>
+            ''', unsafe_allow_html=True)
             
-            with col_left:
-                st.markdown('<h3 class="section-title">RFM Segmentation Matrix</h3>', unsafe_allow_html=True)
-                df_rfm = df_tx.groupby('customer_id').agg(
-                    Frequency=('transaction_id', 'count'),
-                    Monetary=('amount', 'sum')
-                ).reset_index()
-                df_rfm = df_rfm.merge(df_cust[['customer_id', 'credit_score']], on='customer_id')
-                
-                fig_rfm = px.scatter(
-                    df_rfm.head(500),
-                    x='Frequency',
-                    y='Monetary',
-                    size='credit_score',
-                    color='Monetary',
-                    color_continuous_scale=['#1F2124', '#FF9D73', '#C92C2E'],
-                    title="Customer RFM Scatter (Size = Credit Score)",
-                    template="plotly_white"
+        with c4:
+            st.markdown(f'''
+                <div class="kpi-card dark-card">
+                    <span class="kpi-title" style="color: #979797;">RFM Segment</span>
+                    <div class="kpi-value" style="color: #FFFFFF; font-size: 1.4rem;">{data['rfm_segment']}</div>
+                    <span class="pill-badge" style="background: #C92C2E; color: white;">Tier 1</span>
+                </div>
+            ''', unsafe_allow_html=True)
+            
+        st.markdown("---")
+        
+        col_left, col_right = st.columns(2)
+        
+        with col_left:
+            st.markdown('<h3 class="section-title">RFM Segmentation Matrix</h3>', unsafe_allow_html=True)
+            df_rfm = df_tx.groupby('customer_id').agg(
+                Frequency=('transaction_id', 'count'),
+                Monetary=('amount', 'sum')
+            ).reset_index()
+            df_rfm = df_rfm.merge(df_cust[['customer_id', 'credit_score']], on='customer_id')
+            
+            fig_rfm = px.scatter(
+                df_rfm.head(500),
+                x='Frequency',
+                y='Monetary',
+                size='credit_score',
+                color='Monetary',
+                color_continuous_scale=['#1F2124', '#FF9D73', '#C92C2E'],
+                title="Customer RFM Scatter (Size = Credit Score)",
+                template="plotly_white"
+            )
+            fig_rfm.update_layout(
+                font_family="Space Grotesk",
+                title_font_size=16,
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(248,249,250,1)'
+            )
+            st.plotly_chart(fig_rfm, width='stretch')
+            
+        with col_right:
+            st.markdown('<h3 class="section-title">Historical Spending Breakdown</h3>', unsafe_allow_html=True)
+            cust_txs = df_tx[df_tx['customer_id'] == customer_id]
+            if not cust_txs.empty:
+                fig_sun = px.sunburst(
+                    cust_txs,
+                    path=['merchant_category', 'merchant_sub_category'],
+                    values='amount',
+                    color_discrete_sequence=['#C92C2E', '#FF9D73', '#1F2124', '#979797', '#E0E0E0'],
+                    title="Spend Sunburst by Merchant Category"
                 )
-                fig_rfm.update_layout(
+                fig_sun.update_layout(
                     font_family="Space Grotesk",
                     title_font_size=16,
-                    paper_bgcolor='rgba(0,0,0,0)',
-                    plot_bgcolor='rgba(248,249,250,1)'
+                    paper_bgcolor='rgba(0,0,0,0)'
                 )
-                st.plotly_chart(fig_rfm, width='stretch')
-                
-            with col_right:
-                st.markdown('<h3 class="section-title">Historical Spending Breakdown</h3>', unsafe_allow_html=True)
-                cust_txs = df_tx[df_tx['customer_id'] == customer_id]
-                if not cust_txs.empty:
-                    fig_sun = px.sunburst(
-                        cust_txs,
-                        path=['merchant_category', 'merchant_sub_category'],
-                        values='amount',
-                        color_discrete_sequence=['#C92C2E', '#FF9D73', '#1F2124', '#979797', '#E0E0E0'],
-                        title="Spend Sunburst by Merchant Category"
-                    )
-                    fig_sun.update_layout(
-                        font_family="Space Grotesk",
-                        title_font_size=16,
-                        paper_bgcolor='rgba(0,0,0,0)'
-                    )
-                    st.plotly_chart(fig_sun, width='stretch')
-                else:
-                    st.info("No transaction history recorded for this customer.")
-                    
-        else:
-            st.error(f"Error fetching customer data from API: HTTP {res.status_code}")
-    except Exception as e:
-        st.error(f"Could not connect to FastAPI Backend at {API_BASE}: {e}")
+                st.plotly_chart(fig_sun, width='stretch')
+            else:
+                st.info("No transaction history recorded for this customer.")

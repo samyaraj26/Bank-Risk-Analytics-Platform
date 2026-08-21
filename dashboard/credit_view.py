@@ -94,59 +94,75 @@ def render_credit_view():
             "days_past_due": dpd
         }
         
+        data = None
         try:
-            res = requests.post(f"{API_BASE}/predict/credit", json=payload)
+            res = requests.post(f"{API_BASE}/predict/credit", json=payload, timeout=1.5)
             if res.status_code == 200:
                 data = res.json()
-                pod_pct = data['probability_of_default'] * 100
-                decision = data['decision']
+        except Exception:
+            data = None
+            
+        if data is None:
+            try:
+                from ml_engine.models.credit_risk_xgb import load_credit_risk_model
+                from api.models.requests import CreditPredictionRequest
+                from api.services.prediction_svc import run_credit_prediction_service
                 
-                # Display Decision Badge
-                if decision == "APPROVED":
-                    st.markdown(f'''
-                        <div style="background: rgba(31, 33, 36, 0.05); border: 2px solid #1F2124; padding: 20px; border-radius: 16px; text-align: center;">
-                            <span style="background: #1F2124; color: white; padding: 6px 16px; border-radius: 20px; font-weight: bold; font-family: 'Space Grotesk'; font-size: 1.1rem;">
-                                ✓ DECISION: APPROVED
-                            </span>
-                            <h2 style="color: #1F2124; margin-top: 15px; font-family: 'Space Grotesk';">PoD Score: {pod_pct:.2f}%</h2>
-                            <p style="color: #979797;">Applicant meets credit risk capacity thresholds.</p>
-                        </div>
-                    ''', unsafe_allow_html=True)
-                else:
-                    st.markdown(f'''
-                        <div style="background: rgba(201, 44, 46, 0.05); border: 2px solid #C92C2E; padding: 20px; border-radius: 16px; text-align: center;">
-                            <span style="background: #C92C2E; color: white; padding: 6px 16px; border-radius: 20px; font-weight: bold; font-family: 'Space Grotesk'; font-size: 1.1rem;">
-                                ✕ DECISION: REJECTED
-                            </span>
-                            <h2 style="color: #C92C2E; margin-top: 15px; font-family: 'Space Grotesk';">PoD Score: {pod_pct:.2f}%</h2>
-                            <p style="color: #C92C2E; font-weight: bold;">Top Rejection Reasons: {", ".join(data["top_rejection_reasons"])}</p>
-                        </div>
-                    ''', unsafe_allow_html=True)
-                    
-                st.markdown("---")
-                st.markdown("#### SHAP Feature Impact Waterfall (ECOA Adverse Action)")
-                
-                shap_dict = data['shap_explanation']
-                df_shap = pd.DataFrame(list(shap_dict.items()), columns=['Feature', 'Impact']).sort_values(by='Impact', ascending=True)
-                
-                colors = ['#C92C2E' if v > 0 else '#1F2124' for v in df_shap['Impact']]
-                fig_shap = go.Figure(go.Bar(
-                    x=df_shap['Impact'],
-                    y=df_shap['Feature'],
-                    orientation='h',
-                    marker_color=colors
-                ))
-                fig_shap.update_layout(
-                    title="SHAP Feature Risk Attribution (+ increases risk, - reduces risk)",
-                    font_family="Space Grotesk",
-                    paper_bgcolor='rgba(0,0,0,0)',
-                    plot_bgcolor='rgba(248,249,250,1)'
-                )
-                st.plotly_chart(fig_shap, width='stretch')
+                model_art = load_credit_risk_model("ml_engine/saved_models/credit_risk_xgb.joblib")
+                req_obj = CreditPredictionRequest(**payload)
+                resp_obj = run_credit_prediction_service(req_obj, model_art)
+                data = resp_obj.model_dump() if hasattr(resp_obj, 'model_dump') else resp_obj.dict()
+            except Exception as e:
+                st.error(f"Prediction Service Error: {e}")
+
+        if data:
+            pod_pct = data['probability_of_default'] * 100
+            decision = data['decision']
+            
+            # Display Decision Badge
+            if decision == "APPROVED":
+                st.markdown(f'''
+                    <div style="background: rgba(31, 33, 36, 0.05); border: 2px solid #1F2124; padding: 20px; border-radius: 16px; text-align: center;">
+                        <span style="background: #1F2124; color: white; padding: 6px 16px; border-radius: 20px; font-weight: bold; font-family: 'Space Grotesk'; font-size: 1.1rem;">
+                            ✓ DECISION: APPROVED
+                        </span>
+                        <h2 style="color: #1F2124; margin-top: 15px; font-family: 'Space Grotesk';">PoD Score: {pod_pct:.2f}%</h2>
+                        <p style="color: #979797;">Applicant meets credit risk capacity thresholds.</p>
+                    </div>
+                ''', unsafe_allow_html=True)
             else:
-                st.error(f"Error evaluating risk: HTTP {res.status_code}")
-        except Exception as e:
-            st.error(f"Could not connect to FastAPI server at {API_BASE}: {e}")
+                st.markdown(f'''
+                    <div style="background: rgba(201, 44, 46, 0.05); border: 2px solid #C92C2E; padding: 20px; border-radius: 16px; text-align: center;">
+                        <span style="background: #C92C2E; color: white; padding: 6px 16px; border-radius: 20px; font-weight: bold; font-family: 'Space Grotesk'; font-size: 1.1rem;">
+                            ✕ DECISION: REJECTED
+                        </span>
+                        <h2 style="color: #C92C2E; margin-top: 15px; font-family: 'Space Grotesk';">PoD Score: {pod_pct:.2f}%</h2>
+                        <p style="color: #C92C2E; font-weight: bold;">Top Rejection Reasons: {", ".join(data["top_rejection_reasons"])}</p>
+                    </div>
+                ''', unsafe_allow_html=True)
+                
+            st.markdown("---")
+            st.markdown("#### SHAP Feature Impact Waterfall (ECOA Adverse Action)")
+            
+            shap_dict = data['shap_explanation']
+            df_shap = pd.DataFrame(list(shap_dict.items()), columns=['Feature', 'Impact']).sort_values(by='Impact', ascending=True)
+            
+            colors = ['#C92C2E' if v > 0 else '#1F2124' for v in df_shap['Impact']]
+            fig_shap = go.Figure(go.Bar(
+                x=df_shap['Impact'],
+                y=df_shap['Feature'],
+                orientation='h',
+                marker_color=colors
+            ))
+            fig_shap.update_layout(
+                title="SHAP Feature Risk Attribution (+ increases risk, - reduces risk)",
+                font_family="Space Grotesk",
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(248,249,250,1)'
+            )
+            st.plotly_chart(fig_shap, width='stretch')
+        else:
+            st.error("Could not evaluate credit risk prediction.")
             
     st.markdown("---")
     st.markdown('<h3 class="section-title">Underwriting Decision Boundary (DTI vs Credit Score)</h3>', unsafe_allow_html=True)
