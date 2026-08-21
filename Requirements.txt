@@ -1,0 +1,11 @@
+pandas
+numpy
+psycopg2-binary
+Faker
+python-dotenv
+xgboost
+shap
+scikit-learn
+matplotlib
+seaborn
+jupyter
