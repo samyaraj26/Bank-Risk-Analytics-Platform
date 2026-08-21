@@ -3,6 +3,8 @@ plotly
 pandas
 numpy
 requests
+fastapi
+pydantic
 xgboost
 shap
 scikit-learn
