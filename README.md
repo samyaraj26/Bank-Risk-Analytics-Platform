@@ -16,19 +16,20 @@
 
 ```mermaid
 flowchart TD
-    A[Synthetic Data Generator / Database] -->|PostgreSQL / Data Pipelines| B[(Relational Store)]
-    B --> C[ML Feature Engineering Engine]
-    C -->|Trained Models & SHAP Artifacts| D[FastAPI Backend Gateway]
-    D -->|REST Endpoints / Real-Time Scoring| E[Streamlit Risk Intelligence UI]
+    A["Synthetic Data Generator / Database"] -->|"PostgreSQL / Data Pipelines"| B[("Relational Store")]
+    B --> C["ML Feature Engineering Engine"]
+    C -->|"Trained Models & SHAP Artifacts"| D["FastAPI Backend Gateway"]
+    D -->|"REST Endpoints / Real-Time Scoring"| E["Streamlit Risk Intelligence UI"]
     
-    subgraph UI Modules [Streamlit Dashboard Modules]
-        E1[1. Customer Behavioral View]
-        E2[2. Transaction Analytics View]
-        E3[3. Loan Performance View]
-        E4[4. Credit Risk Underwriting]
-        E5[5. Fraud Security SOC]
+    subgraph UI_Modules ["Streamlit Dashboard Modules"]
+        direction TB
+        E1["1. Customer Behavioral View"]
+        E2["2. Transaction Analytics View"]
+        E3["3. Loan Performance View"]
+        E4["4. Credit Risk Underwriting"]
+        E5["5. Fraud Security SOC"]
     end
-    E --> UI Modules
+    E --> UI_Modules
 ```
 
 ---
