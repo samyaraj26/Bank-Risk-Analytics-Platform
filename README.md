@@ -4,9 +4,11 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.30%2B-FF4B4B.svg)](https://streamlit.io/)
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://bank-risk-analytics-platform-hoyoheda9kf2m4sz2zrtpc.streamlit.app/)
 [![XGBoost](https://img.shields.io/badge/Model-XGBoost%20%7C%20IsoForest-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+🔗 **Live Interactive Demo:** [bank-risk-analytics-platform.streamlit.app](https://bank-risk-analytics-platform-hoyoheda9kf2m4sz2zrtpc.streamlit.app/)
 
 ---
 
